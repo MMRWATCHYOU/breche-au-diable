@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B120E">
+<title>Brêche au Diable - Escalade</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<style>
+  :root{--bg:#0B120E;--card:#131F19;--line:#24352B;--txt:#E7EFE9;--muted:#8FA398;--acc:#FA500F}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,sans-serif}
+  button{font-family:inherit;cursor:pointer}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 10px}
+  header{display:flex;align-items:center;gap:10px;padding:12px 0 10px;border-bottom:1px solid var(--line)}
+  .logo{width:36px;height:36px;border-radius:12px;background:var(--acc);color:#0B120E;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex:none}
+  header h1{font-size:17px;margin:0;line-height:1.1}
+  header .sub{font-size:11px;color:var(--muted)}
+  .btn-acc{background:var(--acc);color:#0B120E;border:0;border-radius:12px;padding:9px 12px;font-weight:700;font-size:13px}
+  #banner{display:none;background:#3A1414;color:#FF9A8A;font-size:13px;padding:8px 12px;border-bottom:1px solid var(--line)}
+  nav{display:flex;gap:8px;padding:12px 0 4px}
+  .tab{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:600;font-size:13px}
+  .tab.on{background:var(--card);color:var(--txt);border-color:var(--acc)}
+  .view{display:none}
+  .view.on{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+  .row{display:flex;gap:10px;align-items:center}
+  .map-flex{display:flex;gap:10px;flex-wrap:wrap}
+  #mapbox{flex:1 1 340px;min-width:300px;height:440px;border:1px solid var(--line);border-radius:16px;overflow:hidden;position:relative;background:#101B16}
+  #map{position:absolute;inset:0}
+  #mapfail{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted);font-size:13px}
+  #side{flex:1 1 280px;min-width:280px;max-width:400px}
+  .pin{width:28px;height:28px;border-radius:50%;background:#3E8E5A;color:#0B120E;border:2px solid #0B120E;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:pointer;flex:none;position:relative}
+  .pin.sel{background:var(--acc);outline:3px solid #FFD8C4;outline-offset:2px}
+  .pin.alert::after{content:"!";position:absolute;top:-9px;right:-8px;color:#FF6B5B;font-weight:900;font-size:14px;text-shadow:0 0 3px #0B120E}
+  .pinwrap{position:relative}
+  .pin.parking{background:#22303A;color:#9FC0D0;border-color:#5F7B8C;font-size:10px;width:26px;height:26px}
+  .pin.blocs{background:#24352B;color:#B9A6EC;border:1px dashed #8A6FD1;border-radius:8px;font-size:9px;width:auto;padding:0 6px;height:20px}
+  .pill{padding:2px 8px;border-radius:9px;font-size:11px;font-weight:800;color:#0B120E}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+  .vcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;color:var(--txt);width:100%}
+  .vcard.sel{border-color:var(--acc)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+  .statbtn{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:9px;padding:4px 8px;font-size:11px;font-weight:600}
+  .statbtn.on{color:#0B120E;border:0}
+  input,textarea{background:#0B120E;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:9px 10px;font-size:13px;font-family:inherit}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:100;padding:10px}
+  .modal.on{display:flex}
+  .sheet{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;width:100%;max-width:420px}
+  .catbtn{display:block;width:100%;text-align:left;background:#1B2A21;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 12px;margin:6px 0;font-weight:600;font-size:13px}
+  .catbtn.on{background:var(--acc);color:#0B120E;border-color:var(--acc)}
+  #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--acc);color:#0B120E;font-weight:700;font-size:13px;padding:10px 16px;border-radius:12px;display:none;z-index:110;max-width:90vw}
+  .thumb{width:60px;height:60px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+  .plus{width:60px;height:60px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:22px;display:flex;align-items:center;justify-content:center;background:transparent}
+  .alert-item{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .alert-item:last-child{border-bottom:0}
+  .tag{background:#1B2A21;color:#B9D0C2;border-radius:7px;font-size:10px;font-weight:700;padding:2px 6px}
+  .tag.grave{background:#3A1414;color:#FF9A8A}
+  .muted{color:var(--muted)} .small{font-size:12px} .tiny{font-size:11px}
+  h2{font-size:16px;margin:0 0 6px} h3{font-size:14px;margin:14px 0 6px}
+  .bleu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+  .linkish{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:11px;padding:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">⛰</div>
+    <div style="flex:1">
+      <h1>Brêche au Diable</h1>
+      <div class="sub">73 voies · 4 circuits de blocs · Soumont-Saint-Quentin (14)</div>
+    </div>
+    <button class="btn-acc" onclick="openSignal()">⚠ Signaler</button>
+  </header>
+</div>
+<div id="banner"></div>
+<div class="wrap">
+  <nav>
+    <button class="tab on" data-v="carte" onclick="setView('carte')">Carte</button>
+    <button class="tab" data-v="voies" onclick="setView('voies')">Voies</button>
+    <button class="tab" data-v="blocs" onclick="setView('blocs')">Blocs</button>
+    <button class="tab" data-v="lexique" onclick="setView('lexique')">Lexique</button>
+  </nav>
+
+  <!-- ============ CARTE ============ -->
+  <section class="view on" id="v-carte">
+    <div class="map-flex">
+      <div id="mapbox">
+        <div id="map"></div>
+        <button class="btn-acc" onclick="recentrer()" title="Recentrer sur ma position" style="position:absolute;right:10px;bottom:18px;z-index:4;width:40px;height:40px;border-radius:12px;font-size:17px;padding:0">◎</button>
+        <div id="mapfail">Chargement de la carte…<br><span class="tiny">Si rien ne s'affiche : ouvre ce fichier HTML directement dans un navigateur avec accès à internet (la prévisualisation isole l'appli du réseau).</span></div>
+      </div>
+      <div id="side">
+        <div class="card" id="geo-card">
+          <button class="btn-acc" style="width:100%;background:#1B2A21;color:#4AA3E0;border:1px solid #4AA3E0" onclick="meLocaliser()">📍 Me localiser et trouver mon secteur</button>
+          <div id="geo-info"></div>
+        </div>
+        <div class="card" id="meteo-card">
+          <h2>Conditions du jour <span class="tiny muted">(météo réelle, Open-Meteo)</span></h2>
+          <div id="meteo" class="small muted">Chargement…</div>
+        </div>
+        <div class="card" id="secteur-card" style="display:none"></div>
+        <div class="card">
+          <h2>Signalements en cours <span id="al-secteur-label" class="tiny muted"></span></h2>
+          <div id="alertes"></div>
+        </div>
+        <div class="card tiny muted">
+          <b style="color:var(--txt)">Règles du site classé :</b> remporter ses ordures, ne pas casser les arbres, utiliser les parkings. Urgences : 18 / 15 / 112. Données du topo CPAO 14 (1995), GPS des secteurs estimés.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VOIES ============ -->
+  <section class="view" id="v-voies">
+    <div class="row" style="flex-wrap:wrap;margin:10px 0" id="filters"></div>
+    <div class="map-flex">
+      <div style="flex:2 1 320px;min-width:280px">
+        <div id="vlist" class="grid"></div>
+      </div>
+      <div id="fiche" style="flex:1 1 280px;min-width:280px;max-width:400px"></div>
+    </div>
+  </section>
+
+  <!-- ============ LEXIQUE ============ -->
+  <section class="view" id="v-lexique">
+    <div class="card">
+      <h2>Lexique de la couenne <span class="tiny muted">(et des spécificités de la Brêche)</span></h2>
+      <input id="lex-search" placeholder="Rechercher un terme (ex: tige, dülfer, moulinette…)" style="width:100%;margin:8px 0" oninput="renderLexique(this.value)">
+      <div id="lexique"></div>
+    </div>
+  </section>
+
+  <!-- ============ BLOCS ============ -->
+  <section class="view" id="v-blocs">
+    <div class="card">
+      <h2>Circuits de blocs</h2>
+      <div class="tiny muted">En amont de la Brêche, dans la pente du plateau. Cotation bloc = cotation falaise - 1 = cotation montagne - 2.</div>
+      <div id="circuits" class="grid" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Circuit bleu - les 29 blocs <span class="tiny muted">(seul circuit détaillé dans le topo)</span></h2>
+      <div id="bleu" class="bleu-grid" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Zone d'initiation</h2>
+      <p class="small muted" id="init-txt"></p>
+    </div>
+  </section>
+</div>
+
+<!-- Modal signalement -->
+<div class="modal" id="signal-modal" onclick="if(event.target===this)closeSignal()">
+  <div class="sheet">
+    <h2>Signaler</h2>
+    <div class="tiny muted" id="signal-target"></div>
+    <div id="signal-cats"></div>
+    <input id="signal-texte" placeholder="Détail facultatif (ex: bloc instable à gauche du relais)" style="width:100%;display:none;margin-top:8px">
+    <div class="row" style="margin-top:12px">
+      <button class="tab" style="flex:1" onclick="closeSignal()">Annuler</button>
+      <button class="btn-acc" style="flex:1" id="signal-ok" onclick="validerSignalement()" disabled>Publier</button>
+    </div>
+    <div class="tiny muted" style="margin-top:8px;text-align:center">Sans compte, anonyme · expire après 30 jours · stocké sur ton appareil (démo)</div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const SECTEURS = [
+  { id: "S1", nom: "Secteur 1", rive: "droite", x: 62, y: 22, routes: [1,2,3,4,5,6,7,8,9,10,11,12,13,14], note: "Shock the Monkey, 36.15 Tapez Nice... Soleil l'après-midi, aérien." },
+  { id: "S2", nom: "Secteur 2", rive: "droite", x: 58, y: 32, routes: [15,16,17], note: "Petites voies 3+/5-, 5-7 m." },
+  { id: "S3", nom: "Secteur 3", rive: "droite", x: 54, y: 40, routes: [18,19,20,21], note: "Terrasses de départ, accès en zigzag depuis la rivière." },
+  { id: "S4", nom: "Secteur 4 - Lavoir", rive: "droite", x: 50, y: 50, routes: [22,23,24,25], note: "Falaise resserrée sur la rivière, voies de 25 m. Hanche de Bérénice, Épaule du géant." },
+  { id: "S5", nom: "Secteur 5 - Pilier", rive: "droite", x: 47, y: 60, routes: [26,27,28], note: "Pilier isolé. Zone d'initiation possible." },
+  { id: "S6", nom: "Secteur 6", rive: "gauche", x: 40, y: 66, routes: [29,30,31,32], note: "La Panthère, Entrez dans la légende." },
+  { id: "S7", nom: "Secteur 7 - La Fièvre", rive: "gauche", x: 36, y: 56, routes: [33,34,35,36,37,38,39,40,41,42,43,44,45], note: "La grande classique : la Fièvre du samedi soir (3 actes). Depuis le lavoir, 30 m le long de la rivière puis chemin à gauche." },
+  { id: "S8", nom: "Secteur 8", rive: "gauche", x: 32, y: 47, routes: [46,47,48,49,50,51], note: "Le diable en tête, Soie crissements et frissons. Soleil du matin." },
+  { id: "S9", nom: "Secteur 9", rive: "gauche", x: 29, y: 40, routes: [52,53,54,55,56], note: "Un ami qui vous veut du bien, L'Autobus. Initiation possible." },
+  { id: "S10", nom: "Secteur 10", rive: "gauche", x: 26, y: 33, routes: [57,58,59,60,61], note: "Montée aux enfers, Fissure Profit (7a), Tant qu'il y aura des filles..." },
+  { id: "S11", nom: "Secteur 11", rive: "gauche", x: 24, y: 26, routes: [62,63], note: "Sensuelles et sans suite." },
+  { id: "S12", nom: "Secteur 12 - Formica", rive: "gauche", x: 21, y: 20, routes: [64,65], note: "Formica (6b/c). Bien exposé au soleil du matin." },
+  { id: "S13", nom: "Secteur 13 - Sultan", rive: "gauche", x: 18, y: 14, routes: [66,67,68,69,70,71,72,73], note: "Sultan Kebab, Reliefs d'Ortolans, Gare au bout de zan. Initiation et moulinettes." },
+];
+
+const PARKINGS = [
+  { nom: "Parking chapelle", x: 46, y: 6, detail: "48°58'11.0\"N 0°13'15.7\"W - Ne pas obstruer les chemins" },
+  { nom: "Parking ferme-musée (recommandé)", x: 86, y: 10, detail: "48°58'22.7\"N 0°13'24.1\"W - Le plus sûr" },
+];
+
+const SECTEUR_GPS = {
+  S1: [48.9692, -0.2200], S2: [48.9686, -0.2210], S3: [48.9680, -0.2222],
+  S4: [48.9674, -0.2232], S5: [48.9668, -0.2238], S6: [48.9664, -0.2248],
+  S7: [48.9669, -0.2252], S8: [48.9674, -0.2257], S9: [48.9679, -0.2261],
+  S10: [48.9683, -0.2265], S11: [48.9687, -0.2268], S12: [48.9691, -0.2271],
+  S13: [48.9695, -0.2275],
+};
+
+const CATEGORIES = [
+  { id: "chute_pierre", label: "Chute de pierre", grave: true },
+  { id: "securite", label: "Problème de sécurité / équipement", grave: true },
+  { id: "mousse", label: "Mousse / branchages", grave: false },
+  { id: "acces", label: "Accès fermé / difficile", grave: true },
+  { id: "propre", label: "Voie / secteur nettoyé", grave: false },
+  { id: "autre", label: "Autre", grave: false },
+];
+
+const CIRCUITS = [
+  { id: "blanc", nom: "Circuit blanc", niveau: "4-7 ans", nb: 30, couleur: "#E7EFE9", desc: "Réservé aux jeunes enfants. En amont de la Brêche, pente du plateau." },
+  { id: "jaune", nom: "Circuit jaune", niveau: "Facile", nb: 48, couleur: "#E8D24A", desc: "Idéal pour découvrir le bloc sur grès." },
+  { id: "vert", nom: "Circuit vert", niveau: "Assez difficile", nb: 48, couleur: "#2E9E5B", desc: "" },
+  { id: "bleu", nom: "Circuit bleu", niveau: "Difficile (équivalent D/D+ de Bleau)", nb: 29, couleur: "#3C7BD4", desc: "Physique : surplombs et rétablissements, crochets de talon. Quelques dalles et fissures pour varier. Cotation bloc = cotation falaise - 1." },
+];
+
+const CIRCUIT_BLEU = [
+  { n: 1, cot: "3+", note: "Starting block (réta haut)" },
+  { n: 2, cot: "4", note: "Souplesse jambe G. et doigts" },
+  { n: 3, cot: "3+", note: "Souplesse jambe droite" },
+  { n: 4, cot: "2+", note: "Pour le coup d'œil sur l'église" },
+  { n: 5, cot: "3", note: "Les 2 pieds sur le point bleu au départ" },
+  { n: 6, cot: "5", note: "Traversée sous les..." },
+  { n: 7, cot: "4", note: "Sans les prises du 8 ni la grosse fissure du 38 jaune" },
+  { n: 8, cot: "4-", note: "À faire avant le 7" },
+  { n: 9, cot: "4", note: "Entre les... Court mais à doigts" },
+  { n: 10, cot: "5", note: "TRÈS EXPO. Départ sur le bloc pointu" },
+  { n: 11, cot: "3-", note: "Haut mais tranquille" },
+  { n: 12, cot: "4+", note: "Surplomb avec petites prises" },
+  { n: 13, cot: "4+/4-", note: "Surplomb avec grosses prises" },
+  { n: 14, cot: "4", note: "Traversée avec prises du haut" },
+  { n: "14bis", cot: "5", note: "Non inscrit : traversée sans prises du haut" },
+  { n: 15, cot: "4/4+", note: "Réta" },
+  { n: 16, cot: "4-", note: "" },
+  { n: 17, cot: "4-", note: "" },
+  { n: 18, cot: "4", note: "" },
+  { n: 19, cot: "4+", note: "Continu, dynamique" },
+  { n: 20, cot: "4-", note: "" },
+  { n: 21, cot: "4", note: "Dalle" },
+  { n: 22, cot: "4", note: "Abri sous roche (zone d'initiation)" },
+  { n: 23, cot: "4+", note: "Abri sous roche" },
+  { n: 24, cot: "5", note: "Abri sous roche" },
+  { n: 25, cot: "5-/5", note: "Surplomb à droite ou à gauche. Ne pas prendre les prises de la voie précédente" },
+  { n: 26, cot: "5-/5", note: "" },
+  { n: 27, cot: "5+", note: "Angle avec bloc au départ (5+/6a sans)" },
+  { n: 28, cot: "4+", note: "" },
+  { n: 29, cot: "4+", note: "Les blocs bleus 25 à 29 sèchent vite après la pluie" },
+];
+
+const INITIATION = {
+  titre: "Zone d'initiation",
+  desc: "Près de l'abri sous-roche (blocs bleus 22 à 24) : une quinzaine d'ateliers parallèles, tous les débutants à portée de voix, sol relativement plat. Moulinettes de 7 à 12 m cotées 3 à 5. Relier les tiges relais entre elles. Autres spots : sous les arbres de Shock the Monkey (non équipé), secteur Sultan Kebab / Dent de l'Ours, secteur Un ami qui vous veut du bien.",
+};
+
+const BEAUTES = [2,5,23,25,31,36,39,60,61,64,72,7];
+const ALERTES_DEMO = [
+  { id: 1, cat: "chute_pierre", secteur: "S4", texte: "Pierres instables en haut de la dalle, attention", date: "il y a 3 jours" },
+  { id: 2, cat: "mousse", secteur: "S8", texte: "Les 3 premières voies encore moussues après l'hiver", date: "il y a 1 semaine" },
+];
+
+const VOIES = [
+  { n:1, nom:"Grand cœur et des pas de danse", cot:"6c", h:"8 m", eq:"2 tiges + 1 coinceur", d:"Voie très athlétique. Le coinceur protège la sortie en 5." },
+  { n:2, nom:"36.15 Tapez Nice", cot:"7b", h:"8 m", eq:"3 tiges", d:"Debout sur le petit bloc, démarrer dans les inversées, équiper la deuxième tige. Une voie Sea, Sex and Sun." },
+  { n:3, nom:"Un dimanche après-midi", cot:"7a", h:"8 m", eq:"2 tiges", d:"Passer droit dans la dalle, un vrai régal, franchir le surplomb éprouvant. Dalle de sortie en 5." },
+  { n:4, nom:"Shock the Monkey", cot:"6b", h:"8 m", eq:"Coinceurs", d:"Voie spectaculaire. Attaquer dans la dalle sous le surplomb, se rétablir dans la petite dalle à grattons. Risque de chute au sol dans la sortie." },
+  { n:5, nom:"La rampe", cot:"4+", h:"10 m", eq:"1 sangle + 2 tiges", d:"Itinéraire évident sous le surplomb, technique sur les pieds. Variante 6a+/5c : « La rampe du dessus » (fissure, coinceurs, 2021)." },
+  { n:6, nom:"Fringale d'haut", cot:"6b", h:"14 m", eq:"2 tiges", d:"Première tige un peu haute, s'équipe facilement. Coinceur possible sous le petit toit, deux passages très fins." },
+  { n:7, nom:"Un autre monde", cot:"4+", h:"12 m", eq:"2 tiges + 2 sangles", d:"Voie évidente et bien protégée, ligne de faiblesse de la falaise. Sangle sur pierre coincée, sortie oblique à gauche." },
+  { n:8, nom:"Mississippi dancing", cot:"6b/c", h:"14 m", eq:"3 tiges", d:"Le pas de danse est au niveau de la troisième tige." },
+  { n:9, nom:"Le principe de l'ange... (l'envol)", cot:"6c", h:"13 m", eq:"3 tiges + 1 sangle en place", d:"Franchir le bloc surplombant sans y laisser de plumes, puis déployer ses ailes." },
+  { n:10, nom:"Crème et gâteau", cot:"5-", h:"15 m", eq:"3 tiges", d:"Jolie voie sous de petits blocs surplombants ; après la 2e tige, s'engager dans la dalle en quittant l'arête de gauche." },
+  { n:11, nom:"Antivol", cot:"5+", h:"15 m", eq:"3 tiges", d:"Belle voie homogène, rocher légèrement déversant, toit évité par la gauche puis à droite." },
+  { n:12, nom:"Excès de zèle", cot:"6a", h:"12 m", eq:"2 tiges", d:"Rocher facile, franchir les surplombs et la petite dalle qui suit." },
+  { n:13, nom:"Ton guerrier est blessé", cot:"3-", h:"12 m", eq:"4 tiges", d:"Un guerrier, même diminué, il peut le faire." },
+  { n:14, nom:"La traversée", cot:"5", h:"20 m", eq:"Équipement en place", d:"Traversée à mi-hauteur, départ d'Excès de zèle, sortie en diagonale à gauche de Fringale d'haut." },
+  { n:15, nom:"La bourrée", cot:"3+", h:"5 m", eq:"1 tige", d:"Large faille et dernier bloc." },
+  { n:16, nom:"Géronimo", cot:"3+", h:"5 m", eq:"1 tige", d:"Gravir un bloc, dalle à la verticale du clou, fin sur un petit pas raffiné." },
+  { n:17, nom:"Ephémère", cot:"5-", h:"5 m", eq:"1 tige", d:"Sur la droite du mur. Petite voie saine en dalle avec bonnes prises." },
+  { n:18, nom:"Morgane de toit", cot:"6b/c", h:"11 m", eq:"3 tiges", d:"Dalle, petit surplomb, second surplomb, rétablissement au sommet." },
+  { n:19, nom:"Stalagtilt", cot:"6b", h:"11 m", eq:"4 tiges", d:"Depuis la terrasse et son clou central, tout droit dans la dalle, deux surplombs et le dernier bloc. Soutenu !" },
+  { n:20, nom:"Nyctalopus", cot:"6a", h:"11 m", eq:"2 tiges", d:"S'écarter à droite dans la face depuis la terrasse, puis gravir le mur supérieur." },
+  { n:21, nom:"Bandolero", cot:"5+", h:"20 m", eq:"5 tiges", d:"À la verticale du clou, tout droit jusqu'à la terrasse puis suivre la ligne de tiges. Rocher cassé dans la fin. 5 soutenu." },
+  { n:22, nom:"Eaux et Gaz", cot:"4+ & 6a", h:"25 m", eq:"7 tiges + 3 câbles", d:"Belle voie de 4+ jusqu'au mur déversant (6a). Relais possible au pied du mur." },
+  { n:23, nom:"La Hanche de Bérénice", cot:"3+/4-", h:"25 m", eq:"6 tiges", d:"Dièdre refermé, surplomb contournable à droite, dièdre final esthétique. Une des plus belles du site." },
+  { n:24, nom:"Fontaine CABANON SPORTS", cot:"4", h:"25 m", eq:"10 splits + 1 sangle", d:"Splits sans bananes. Belle dalle au départ (passage le plus dur), 2 itinéraires après la terrasse." },
+  { n:25, nom:"L'épaule du géant", cot:"4", h:"25 m", eq:"8 tiges + 1 sangle", d:"Voie superbe ! La sangle se pose après la première tige sur un gros bloc coincé. Une des plus belles du site." },
+  { n:26, nom:"Le Pilier", cot:"4", h:"10 m", eq:"4 tiges", d:"Gravir une colonne de rocher un peu isolée." },
+  { n:27, nom:"No Futur", cot:"5+", h:"10 m", eq:"3 tiges", d:"Face gauche du pilier. Rochers faciles puis dalle déversante. Jeu de l'éliminante." },
+  { n:28, nom:"Néanderthal", cot:"5-", h:"10 m", eq:"3 tiges", d:"Face frontale du pilier. Surplomb esquivé par la droite (sinon 5), puis 3." },
+  { n:29, nom:"Le Génie du Bocage", cot:"3+/4", h:"14 m", eq:"3 tiges + 1 câble", d:"Un premier bloc, dalle inclinée, dalle verticale pour finir." },
+  { n:30, nom:"La Panthère", cot:"4+", h:"10 m", eq:"3 tiges", d:"Surplomb bestial, traversée monstrueuse, dévers digne de ce nom." },
+  { n:31, nom:"Entrez dans la légende", cot:"6a/6b", h:"10 m", eq:"3 tiges", d:"Passer un grand toit, très beau passage. Rocher facile (4) puis le grand surplomb. Départ commun avec La Panthère." },
+  { n:32, nom:"La gigi", cot:"3+/4", h:"-", eq:"3 tiges + 2 sangles", d:"Dièdre (3+), bloc évité à droite après sangle sur pont de pierre, puis dalle en dièdre." },
+  { n:33, nom:"Sur prises parties", cot:"5+", h:"25 m", eq:"5 tiges", d:"Premier surplomb 5+, second 5-, deux dalles fines (4-). Attention au tirage." },
+  { n:34, nom:"Désir des îles", cot:"6c", h:"15 m", eq:"4 tiges (2 communes)", d:"Un pas engagé dans le surplomb, les îles ça se mérite !" },
+  { n:35, nom:"Les petites filles respirent le même air que nous", cot:"5", h:"15 m", eq:"4 tiges", d:"Suivre la fissure près de l'arête. Le pas dur est au départ." },
+  { n:36, nom:"Les délices d'Élise", cot:"6b", h:"15 m", eq:"4 tiges", d:"Dalle déversante, d'une délicieuse continuité. Une des plus belles du site." },
+  { n:37, nom:"Moi vouloir toit", cot:"6a", h:"16 m", eq:"5 tiges", d:"Couloir de descente, arête, gros surplomb fissuré (5+) puis un second plus fin (6a)." },
+  { n:38, nom:"Le goût brut du grès", cot:"4+", h:"22 m", eq:"7 tiges", d:"Deux passages en fissure-cheminée. Tige en commun avec Moi vouloir toit." },
+  { n:39, nom:"La fièvre du samedi soir - Acte I", cot:"5+", h:"22 m", eq:"6 tiges", d:"La grande classique de la Brêche ! Pilier détaché, dülfer dans le grand surplomb, arête puis gradins." },
+  { n:40, nom:"La fièvre du samedi soir - Acte II", cot:"5+ exp.", h:"22 m", eq:"6 tiges", d:"Franchir directement le surplomb sur l'arête gauche du pilier." },
+  { n:41, nom:"La fièvre du samedi soir - Acte III", cot:"5", h:"22 m", eq:"4 + 2 tiges", d:"Terrasse à gauche (sangle possible), puis un mur de toute splendeur." },
+  { n:42, nom:"Gâterie digitale", cot:"6c/7a", h:"22 m", eq:"7 tiges", d:"Dalle aux prises fuyantes, surplomb violent, continuité 5/5+. Variante 6b à droite." },
+  { n:43, nom:"Passage à vide", cot:"5", h:"23 m", eq:"5 tiges", d:"Éperon, couloir de descente, pilier près d'une grosse écaille détachée." },
+  { n:44, nom:"Escalope et salade", cot:"6a", h:"22 m", eq:"6 tiges", d:"Belle dalle (6a sans les arêtes) puis le pilier." },
+  { n:45, nom:"Marie's lips", cot:"6a", h:"22 m", eq:"4 tiges", d:"Voie très originale ; surplomb fissuré puis gradins faciles." },
+  { n:46, nom:"Le diable en tête", cot:"5", h:"22 m", eq:"5 tiges", d:"Voie classique, surplomb gazeux évitable. TRÈS ENGAGÉE pour équiper la 3e tige." },
+  { n:47, nom:"La gamelle du pépé", cot:"5", h:"22 m", eq:"5 tiges + 3 sangles", d:"Pierres coincées sanglables. Très bien protégé." },
+  { n:48, nom:"Chips et cacahuètes", cot:"6a", h:"14 m", eq:"3 tiges + 1 sangle", d:"Le pas dur sous la première tige : moulinette conseillée. Accessible en rappel du haut." },
+  { n:49, nom:"Soie, crissements et frissons", cot:"5", h:"17 m", eq:"4 tiges", d:"Avec un nom comme ça, il faut l'essayer... Soleil du matin." },
+  { n:50, nom:"Billes de clones", cot:"3", h:"22 m", eq:"5 tiges", d:"Sans commentaire." },
+  { n:51, nom:"Ushuaïa", cot:"5+", h:"16 m", eq:"5 tiges", d:"Dalle, puis pas d'hésitations : séquence aventure direction le surplomb." },
+  { n:52, nom:"Flan gauche (d'un ami)", cot:"3+", h:"18 m", eq:"4 tiges", d:"Démarrer bien à gauche sous un escalier à grosses marches." },
+  { n:53, nom:"Où sont les caméras ?", cot:"4-", h:"18 m", eq:"En préparation (1995)", d:"Voie en préparation dans le topo : à vérifier sur le terrain." },
+  { n:54, nom:"Sensaï Sensi", cot:"5+", h:"18 m", eq:"5 tiges", d:"Dalle en 5 délicate à la sortie, terrasse, surplomb. Coinceur utile." },
+  { n:55, nom:"L'Autobus", cot:"5", h:"23 m", eq:"4 tiges", d:"Dièdre, terrasse, surplomb évité à droite, même sortie que Sensaï Sensi." },
+  { n:56, nom:"L'Autobus - variante", cot:"6b", h:"-", eq:"Variante à droite", d:"Côté de la dalle, écaille apparemment fragile. Équipement engagé au-dessus du surplomb." },
+  { n:57, nom:"Montée aux enfers", cot:"6b/6c", h:"18 m", eq:"6 tiges", d:"Petit surplomb, traversée à gauche sous le toit, puis gravir le toit." },
+  { n:58, nom:"Fissure Profit", cot:"7a", h:"18 m", eq:"5 tiges", d:"Même départ que Montée aux enfers, toit franchi directement dans la fissure verticale." },
+  { n:59, nom:"99 av. J.C.", cot:"6b", h:"18 m", eq:"5 tiges", d:"Toit passé directement à la verticale de la tige. Sortie dans le bloc en 4." },
+  { n:60, nom:"Un ami qui vous veut du bien", cot:"5", h:"18 m", eq:"Non équipée (coinceurs)", d:"Belle escalade en coinceurs dans une jolie faille, sangle sur bloc coincé. Une des plus belles du site." },
+  { n:61, nom:"Tant qu'il y aura des filles...", cot:"5+/6a", h:"18 m", eq:"4 tiges", d:"Main dans la fissure au départ, succession de pas et de repos, dernier bloc. Très recommandable." },
+  { n:62, nom:"... Sensuelles et sans suite", cot:"4", h:"15 m", eq:"4 tiges", d:"Éviter la fissure terreuse à gauche : la dalle est un vrai régal." },
+  { n:63, nom:"L'AD si belle", cot:"4", h:"18 m", eq:"4 tiges + 1 sangle", d:"Itinéraire tortueux, saut au-dessus du vide (pensez au mou) !" },
+  { n:64, nom:"Formica", cot:"6b/c", h:"8 m", eq:"3 tiges", d:"Suivre la ligne de clous sans l'arête gauche. Très belle voie." },
+  { n:65, nom:"Le roc est fort", cot:"6a", h:"6 m", eq:"2 tiges", d:"Premier point équipé par le côté, se mettre le plus bas possible. Sortie à droite du 2e clou." },
+  { n:66, nom:"La dent de l'ours (centre)", cot:"5+", h:"6 m", eq:"2 tiges", d:"Très beau bloc, autres faces jouables (3 et 4)." },
+  { n:67, nom:"La dent de l'ours (droite)", cot:"5", h:"6 m", eq:"2 tiges", d:"Face droite du bloc de la dent de l'ours." },
+  { n:68, nom:"Plus près de toit mon Dieu", cot:"5+", h:"13 m", eq:"3 tiges", d:"Terrasse (5), traversée à gauche, deux surplombs (5+ crochet de talon, puis 4)." },
+  { n:69, nom:"Le Sultan Kebab", cot:"5+", h:"11 m", eq:"5 tiges + 1 sangle en place", d:"Attaquer à droite, franchir la dalle au-dessus, pas difficile après le dernier point." },
+  { n:70, nom:"Reliefs d'Ortolans", cot:"7a", h:"11 m", eq:"3 tiges", d:"Même départ que le Sultan Kebab. Mur fissuré plus bombé : soigner les reliefs." },
+  { n:71, nom:"Désespérante pesanteur", cot:"5+", h:"11 m", eq:"3 tiges", d:"Une certaine exposition, un pas comme on n'en voit nulle part ailleurs !" },
+  { n:72, nom:"Gare au bout de zan", cot:"5", h:"11 m", eq:"4 tiges", d:"Dévers sur grosses prises. Du 5 régalade ! Une des plus belles du site." },
+  { n:73, nom:"Doute et vertige", cot:"4", h:"11 m", eq:"4 tiges", d:"Fissure oblique à droite de Gare au bout de zan. Du 4 suspens." },
+];
+
+// ============ Helpers ============
+const CAT_LABEL = Object.fromEntries(CATEGORIES.map(c=>[c.id,c.label]));
+const CAT_GRAVE = Object.fromEntries(CATEGORIES.map(c=>[c.id,c.grave]));
+const STATUTS = { bon:{label:"Bon état",color:"#2E9E5B"}, moyen:{label:"État moyen",color:"#E8A13C"}, mauvais:{label:"Mauvais état",color:"#C33B3B"}, inconnu:{label:"Non vérifié",color:"#8FA398"} };
+const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)) }catch(e){ toast("Stockage plein : supprime des photos") } } };
+const voieSecteur = {}; SECTEURS.forEach(s=>s.routes.forEach(n=>voieSecteur[n]=s.id));
+const secteurById = Object.fromEntries(SECTEURS.map(s=>[s.id,s]));
+const voieById = Object.fromEntries(VOIES.map(v=>[v.n,v]));
+
+let alertes = LS.get("bad_alerts",[]).filter(a=>Date.now()-a.ts < 30*864e5);
+LS.set("bad_alerts",alertes);
+let overrides = LS.get("bad_status",{});
+let photos = LS.get("bad_photos",{});
+let userPos = null, selectedSecteur = null, selectedVoie = null, filtreCot = "toutes", signalCat = null, signalCible = null;
+const MAP_CENTER = [ -0.223, 48.969 ];
+
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",3000); }
+function gradeColor(c){ if(c[0]==="3"||c[0]==="4")return "#2E9E5B"; if(c[0]==="5")return "#E8A13C"; if(c[0]==="6")return "#E8623C"; return "#C33B3B"; }
+function statutPour(n){
+  if(overrides[n]) return overrides[n];
+  const sa = alertes.filter(a=>a.secteur===voieSecteur[n]);
+  if(sa.some(a=>a.cat==="chute_pierre"||a.cat==="securite")) return "mauvais";
+  if(sa.some(a=>a.cat==="mousse")) return "moyen";
+  if(sa.some(a=>a.cat==="propre")) return "bon";
+  return "inconnu";
+}
+function hav(a,b){ const R=6371000,r=Math.PI/180,dLat=(b.lat-a.lat)*r,dLon=(b.lon-a.lon)*r,h=Math.sin(dLat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function setView(v){ document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v)); document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v)); if(v==="carte"&&window._map) setTimeout(()=>window._map.resize(),50); }
+
+// ============ Carte MapLibre ============
+let map=null;
+function initMap(){
+  if(typeof maplibregl==="undefined"){ document.getElementById("mapfail").innerHTML="Carte indisponible hors ligne.<br><span class='tiny'>Ouvre ce fichier dans un navigateur avec internet pour voir le fond OpenStreetMap.</span>"; return; }
+  document.getElementById("mapfail").style.display="none";
+  map = new maplibregl.Map({ container:"map", center:MAP_CENTER, zoom:15.2,
+    style:{ version:8,
+      sources:{ osm:{ type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, attribution:"© OpenStreetMap contributors" } },
+      layers:[{id:"osm",type:"raster",source:"osm"}] } });
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}));
+  window._map = map;
+  var _errShown=false;
+  function _mapErr(m){ if(!_errShown){ _errShown=true; toast("Erreur carte : "+m); } if(window.console) console.warn("MapLibre:", m); }
+  map.on("error", e=>_mapErr(e && e.error && e.error.message ? e.error.message : String(e)));
+  map.on("load", ()=>{ try {
+    // Parkings (DOM markers, tailles fixes)
+    [[48.9697,-0.2210,"Parking chapelle - 48°58'11.0N 0°13'15.7W - Ne pas obstruer les chemins"],
+     [48.97297,-0.22336,"Parking ferme-musée (recommandé) - 48°58'22.7N 0°13'24.1W"]].forEach(p=>{
+      const el=document.createElement("div");
+      el.className="pin parking"; el.textContent="P"; el.title=p[2];
+      new maplibregl.Marker({element:el, anchor:"center"}).setLngLat([p[1],p[0]]).addTo(map);
+    });
+    // Zone de blocs
+    const bl=document.createElement("div");
+    bl.className="pin blocs"; bl.textContent="Blocs"; bl.title="Zone de blocs : 4 circuits (blanc, jaune, vert, bleu)";
+    bl.onclick=()=>{ setView("blocs"); map.flyTo({center:[BLOCS_GPS_LON,BLOCS_GPS_LAT],zoom:16.5,duration:900}); };
+    new maplibregl.Marker({element:bl, anchor:"center"}).setLngLat([BLOCS_GPS_LON,BLOCS_GPS_LAT]).addTo(map);
+    // Secteurs : pastille a taille FIXE, ancree au centre exact de ses coordonnees
+    SECTEURS.forEach(s=>{
+      const [lat,lon]=SECTEUR_GPS[s.id];
+      const el=document.createElement("div");
+      el.style.cssText="width:0;height:0"; // point d'ancrage nul : aucun decalage possible
+      const p=document.createElement("div");
+      p.className="pin s"+(s.rive==="droite"?" rd":" rg");
+      p.textContent=s.id.slice(1);
+      p.title=s.nom+" - "+s.routes.length+" voies";
+      el.appendChild(p);
+      el.dataset.secteur=s.id;
+      el.onclick=()=>selectSecteur(s.id);
+      new maplibregl.Marker({element:el, anchor:"center"}).setLngLat([lon,lat]).addTo(map);
+    });
+    refreshPins();
+  } catch(e){ _mapErr(e && e.message ? e.message : String(e)); } });
+}
+function refreshPins(){
+  document.querySelectorAll("[data-secteur]").forEach(el=>{
+    const sid=el.dataset.secteur;
+    el.querySelector(".pin").classList.toggle("sel", selectedSecteur===sid);
+    el.querySelector(".pin").classList.toggle("alert", alertes.some(a=>a.secteur===sid&&CAT_GRAVE[a.cat]));
+  });
+}
+function recentrer(){
+  if(userPos && map){ map.flyTo({center:[userPos.lon,userPos.lat],zoom:17,duration:900}); return; }
+  toast("Acquisition de ta position…");
+  meLocaliser(true);
+}
+
+function refreshPins(){
+  if(!map || !map.getSource || !map.getSource("secteurs")) return;
+  SECTEURS.forEach(s=>{ try{ map.setFeatureState({source:"secteurs",id:s._idx},
+    { sel:selectedSecteur===s.id, alert:alertes.some(a=>a.secteur===s.id&&CAT_GRAVE[a.cat]) }); }catch(e){} });
+}
+function recentrer(){
+  if(userPos && map){ map.flyTo({center:[userPos.lon,userPos.lat],zoom:17,duration:900}); return; }
+  toast("Acquisition de ta position…");
+  meLocaliser(true);
+}
+
+// ============ Sélection secteur ============
+function selectSecteur(id){
+  selectedSecteur = (id===selectedSecteur)?null:id; selectedVoie=null;
+  renderSecteurCard(); renderAlertes(); renderVList(); renderFiche(); refreshPins();
+  if(map&&id){ const [lat,lon]=SECTEUR_GPS[id]; map.flyTo({center:[lon,lat],zoom:16.5,duration:900}); }
+}
+
+// ============ Localisation ============
+function placeUserMarker(){
+  if(!map) return;
+  if(window._userMarker) window._userMarker.remove();
+  const el=document.createElement("div"); el.style.cssText="width:0;height:0";
+  const b=document.createElement("div");
+  b.style.cssText="position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#4AA3E0;border:2px solid #0B120E;box-shadow:0 0 0 5px rgba(74,163,224,.3)";
+  el.appendChild(b);
+  window._userMarker=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat([userPos.lon,userPos.lat]).addTo(map);
+}
+function traceLigne(lat,lon){
+  if(!map) return;
+  try{ map.removeLayer("uline"); map.removeSource("uline"); }catch(e){}
+  map.addSource("uline",{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[[userPos.lon,userPos.lat],[lon,lat]]}}});
+  map.addLayer({id:"uline",type:"line",source:"uline",paint:{"line-color":"#4AA3E0","line-width":2.5,"line-dasharray":[2,1.5]}});
+}
+let geoWatch=null, geoInitDone=false;
+function stopGeo(){ if(geoWatch!==null && navigator.geolocation){ navigator.geolocation.clearWatch(geoWatch); } geoWatch=null; }
+function meLocaliser(recenter){
+  if(!navigator.geolocation){ geoError(null); return; }
+  geoInitDone=false;
+  document.getElementById("geo-info").innerHTML="<div class='small muted' style='margin-top:8px'>Recherche de ta position…</div>";
+  stopGeo();
+  geoWatch = navigator.geolocation.watchPosition(p=>{
+    const first=!geoInitDone; geoInitDone=true;
+    userPos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
+    placeUserMarker();
+    if(first && recenter && map) map.flyTo({center:[userPos.lon,userPos.lat],zoom:17,duration:900});
+    if(guidTarget){ traceGuidage(); return; }
+    let best=null;
+    SECTEURS.forEach(s=>{ const [lat,lon]=SECTEUR_GPS[s.id]; const d=hav(userPos,{lat,lon}); if(!best||d<best.d)best={s,d,lat,lon}; });
+    if(best){
+      traceLigne(best.lat,best.lon);
+      document.getElementById("geo-info").innerHTML=
+        "<div class='small' style='margin-top:8px'>📍 Position suivie en direct (±"+Math.round(userPos.acc||0)+" m)<br>Secteur le plus proche : <b>"+best.s.nom+"</b> à <b>~"+Math.round(best.d)+" m</b>"+
+        (best.d>800?"<div class='tiny muted'>Tu sembles loin du site : guide-toi depuis le parking.</div>":"")+"</div>"+
+        "<button class='btn-acc' style='margin-top:6px;font-size:12px' onclick=\"selectSecteur('"+best.s.id+"')\">Voir le secteur</button>"+
+        "<button class='linkish' style='margin-left:8px' onclick='stopGeo();toast(\"Suivi GPS arrêté\")'>arrêter le suivi</button>"+
+        manualPosHtml();
+    }
+  }, err=>{ geoError(err); stopGeo(); }, {enableHighAccuracy:true, timeout:25000, maximumAge:2000});
+}
+function manualPosHtml(){
+  return "<div class='row' style='margin-top:8px'><input id='manual-pos' placeholder='48.9690, -0.2230' style='flex:1'><button class='btn-acc' style='font-size:12px' onclick='saisirManuel()'>OK</button></div><div class='tiny muted'>Saisie manuelle (si le GPS est bloqué)</div>";
+}
+function geoError(err){
+  let msg;
+  if(err&&err.code===1) msg="Position refusée pour cette page. Si tu as ouvert le fichier en local (double-clic : l'adresse commence par file://), le navigateur bloque le GPS pour des raisons de sécurité, même autorisé. Solution : héberger la page (URL https) ou saisir ta position à la main ci-dessous.";
+  else if(err&&err.code===3) msg="Délai dépassé : pas de signal GPS. Réessaie à l'extérieur ou saisis ta position à la main.";
+  else msg="GPS indisponible sur cet appareil.";
+  document.getElementById("geo-info").innerHTML="<div class='small' style='color:#E8A13C;margin-top:8px'>"+msg+"</div>"+manualPosHtml();
+}
+function saisirManuel(){
+  const v=(document.getElementById("manual-pos").value||"").match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+  if(!v){ toast("Format attendu : 48.9690, -0.2230"); return; }
+  userPos={lat:parseFloat(v[1]),lon:parseFloat(v[2])};
+  placeUserMarker();
+  if(map) map.flyTo({center:[userPos.lon,userPos.lat],zoom:17,duration:900});
+  if(guidTarget){ traceGuidage(); } else { meLocaliser(); }
+}
+
+// ============ Guidage GPS vers une cible ============
+let guidTarget=null;
+function guideTo(lat,lon,label){
+  guidTarget={lat,lon,label};
+  renderGuidCard();
+  if(!userPos) meLocaliser(); else traceGuidage();
+  setView("carte");
+  if(map) map.flyTo({center:[lon,lat],zoom:16.5,duration:900});
+}
+function guideToVoie(n){ const v=voieById[n]; const [lat,lon]=SECTEUR_GPS[voieSecteur[n]]; guideTo(lat,lon,"Voie "+n+" - "+v.nom); }
+function guideBlocs(){ guideTo(BLOCS_GPS_LAT,BLOCS_GPS_LON,"Zone de blocs"); }
+function nativeMapsUrl(lat,lon){
+  const isApple=/iPad|iPhone|iPod/.test(navigator.userAgent||"");
+  if(isApple) return "maps://?daddr="+lat+","+lon+"&dirflg=w"; // Apple Plans, itinerarie a pied
+  return "https://www.google.com/maps/dir/?api=1&destination="+lat+","+lon+"&travelmode=walking"; // ouvre l'app Google Maps
+}
+function renderGuidCard(){
+  const t=guidTarget; if(!t) return;
+  const gm="https://www.google.com/maps/dir/?api=1&destination="+t.lat+","+t.lon+"&travelmode=walking";
+  const osm="https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route="+(userPos?encodeURIComponent(userPos.lat+","+userPos.lon)+"%3B":"")+t.lat+"%2C"+t.lon;
+  const nat=nativeMapsUrl(t.lat,t.lon);
+  const dist=userPos?" à <b>~"+Math.round(hav(userPos,t))+" m</b> à vol d'oiseau":"";
+  document.getElementById("geo-info").innerHTML="<div class='small' style='margin-top:8px'>🧭 Itinéraire vers <b>"+t.label+"</b>"+dist+" <div class='tiny muted'>à pied depuis ta position"+(userPos?"":" (position en cours d'acquisition…)")+"</div></div>"+
+  "<div class='row' style='margin-top:8px;flex-wrap:wrap'>"+
+  "<a class='btn-acc' style='text-decoration:none;font-size:12px' href='"+gm+"' target='_blank' rel='noreferrer'>Itinéraire Google Maps ↗</a>"+
+  "<a class='btn-acc' style='text-decoration:none;font-size:12px;background:#1B2A21;color:var(--txt)' href='"+osm+"' target='_blank' rel='noreferrer'>Itinéraire piéton OSM ↗</a>"+
+  "<a class='btn-acc' style='text-decoration:none;font-size:12px;background:#3E8E5A;color:#0B120E' href='"+nat+"'>📱 Mon appli GPS</a>"+
+  "<button class='linkish' onclick='guidTarget=null;document.getElementById(&#39;geo-info&#39;).innerHTML=&#39;&#39;;meLocaliser()'>annuler le guidage</button></div>";
+}
+function traceGuidage(){
+  const t=guidTarget; if(!t||!userPos) return;
+  if(map){ try{ map.removeLayer("uline"); map.removeSource("uline"); }catch(e){}
+    map.addSource("uline",{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[[userPos.lon,userPos.lat],[t.lon,t.lat]]}}});
+    map.addLayer({id:"uline",type:"line",source:"uline",paint:{"line-color":"#4AA3E0","line-width":2.5,"line-dasharray":[2,1.5]}});
+    map.fitBounds([[userPos.lon,userPos.lat],[t.lon,t.lat]],{padding:60,duration:900});
+  }
+  renderGuidCard();
+}
+
+// ============ Météo (Open-Meteo, sans clé) ============
+const WMO={0:["☀️","Dégagé"],1:["🌤","Peu nuageux"],2:["⛅","Nuageux"],3:["☁️","Couvert"],45:["🌫","Brouillard"],51:["🌦","Bruine"],61:["🌧","Pluie faible"],63:["🌧","Pluie"],65:["🌧","Forte pluie"],71:["🌨","Neige"],80:["🌦","Averses"],95:["⛈","Orage"]};
+async function loadMeteo(){
+  try{
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=48.969&longitude=-0.223&current=temperature_2m,precipitation,weather_code,wind_speed_10m&daily=precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=1");
+    const j=await r.json(); const c=j.current, d=j.daily;
+    const wc=WMO[c.weather_code]||["🌡","Variable"];
+    const humid = (d.precipitation_sum[0]||0) > 1.5;
+    document.getElementById("meteo").innerHTML=
+      `<div class="row"><span style="font-size:26px">${wc[0]}</span><span style="font-size:18px;font-weight:800">${Math.round(c.temperature_2m)}°C</span><span class="small muted">${wc[1]} · vent ${Math.round(c.wind_speed_10m)} km/h · pluie aujourd'hui ${d.precipitation_sum[0]} mm</span></div>`+
+      (humid
+        ? `<div class="small" style="margin-top:8px;color:#E8A13C">💦 Rocher probablement humide : les secteurs à l'ombre (S2, S3) et l'abri sous-roche sèchent lentement. Les blocs bleus 25-29 et les murs ensoleillés sèchent vite.</div>`
+        : `<div class="small" style="margin-top:8px">🧗 Bonnes conditions probables. Rive gauche (S6-S13) au soleil le matin, rive droite (S1-S5) l'après-midi. Vérifie l'état (pastille) de chaque voie.</div>`);
+  }catch(e){ document.getElementById("meteo").innerHTML="<span class='tiny'>Météo indisponible (pas d'accès internet). Rive gauche au soleil le matin, rive droite l'après-midi.</span>"; }
+}
+
+// ============ Signalements ============
+function openSignal(cible){
+  signalCible = cible || (selectedVoie?{type:"voie",n:selectedVoie.n} : selectedSecteur?{type:"secteur",id:selectedSecteur} : {type:"site"});
+  const lbl = signalCible.type==="voie" ? `Voie ${signalCible.n} · ${voieById[signalCible.n].nom}` : signalCible.type==="secteur" ? secteurById[signalCible.id].nom : "Le site en général";
+  document.getElementById("signal-target").textContent = lbl + " · sans compte, anonyme";
+  signalCat=null;
+  document.getElementById("signal-cats").innerHTML = CATEGORIES.map(c=>`<button class="catbtn" onclick="pickCat('${c.id}',this)">${c.grave?"⚠ ":""}${c.label}</button>`).join("");
+  document.getElementById("signal-texte").style.display="none"; document.getElementById("signal-texte").value="";
+  document.getElementById("signal-ok").disabled=true;
+  document.getElementById("signal-modal").classList.add("on");
+}
+function closeSignal(){ document.getElementById("signal-modal").classList.remove("on"); }
+function pickCat(id,btn){ signalCat=id; document.querySelectorAll(".catbtn").forEach(b=>b.classList.toggle("on",b===btn)); document.getElementById("signal-texte").style.display="block"; document.getElementById("signal-ok").disabled=false; }
+function validerSignalement(){
+  if(!signalCat) return;
+  const sid = signalCible.type==="voie" ? voieSecteur[signalCible.n] : signalCible.type==="secteur" ? signalCible.id : "S1";
+  alertes.unshift({id:Date.now(),cat:signalCat,secteur:sid,texte:document.getElementById("signal-texte").value||"(sans détail)",ts:Date.now()});
+  LS.set("bad_alerts",alertes);
+  if(signalCat==="propre"||signalCat==="mousse"||signalCat==="chute_pierre"||signalCat==="securite"){
+    const st = (signalCat==="propre")?"bon":(signalCat==="mousse")?"moyen":"mauvais";
+    secteurById[sid].routes.forEach(n=>overrides[n]=st); LS.set("bad_status",overrides);
+  }
+  closeSignal(); renderAll();
+  toast(CAT_GRAVE[signalCat]?"Alerte publiée sur le secteur":"Signalement publié, merci !");
+}
+function resoudre(id){ alertes=alertes.filter(a=>a.id!==id); LS.set("bad_alerts",alertes); renderAll(); toast("Signalement marqué résolu"); }
+function ilYA(ts){ const m=Math.floor((Date.now()-ts)/60000); return m<60?`il y a ${m} min`:m<2880?`il y a ${Math.floor(m/60)} h`:`il y a ${Math.floor(m/1440)} j`; }
+
+// ============ Rendu ============
+function renderBanner(){
+  const g=alertes.filter(a=>CAT_GRAVE[a.cat]); const b=document.getElementById("banner");
+  if(g.length){ b.style.display="block"; b.textContent="⚠ "+g.map(a=>`${CAT_LABEL[a.cat]} · ${secteurById[a.secteur].nom}`).join("   ·   "); } else b.style.display="none";
+}
+function renderSecteurCard(){
+  const c=document.getElementById("secteur-card");
+  if(!selectedSecteur){ c.style.display="none"; return; }
+  const s=secteurById[selectedSecteur]; c.style.display="block";
+  c.innerHTML=`<div class="tiny muted" style="text-transform:uppercase;font-weight:700;color:var(--acc)">${s.rive==="droite"?"Rive droite":"Rive gauche"}</div>
+    <h2>${s.nom}</h2><p class="small muted" style="margin-top:4px">${s.note}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${s.routes.map(n=>`<button class="tag" style="cursor:pointer;font-size:11px" onclick="voirVoie(${n})">${n} · ${voieById[n].cot}</button>`).join("")}</div>
+    <button class="btn-acc" style="width:100%;margin-top:10px;font-size:12px" onclick="openSignal({type:'secteur',id:'${s.id}'})">⚠ Signaler sur ce secteur</button>`;
+}
+function voirVoie(n){ selectedVoie=n; selectedSecteur=voieSecteur[n]; setView("voies"); renderVList(); renderFiche(); renderSecteurCard(); renderAlertes(); }
+function renderAlertes(){
+  document.getElementById("al-secteur-label").textContent = selectedSecteur? "· "+secteurById[selectedSecteur].nom : "";
+  const list = alertes.filter(a=>!selectedSecteur||a.secteur===selectedSecteur);
+  const el=document.getElementById("alertes");
+  if(!list.length){ el.innerHTML="<div class='tiny muted'>Aucun signalement. Tout va bien 👌</div>"; return; }
+  el.innerHTML=list.map(a=>`<div class="alert-item"><div class="row"><span class="tag ${CAT_GRAVE[a.cat]?"grave":""}">${CAT_LABEL[a.cat]}</span><span class="tiny muted">${secteurById[a.secteur].nom} · ${ilYA(a.ts)}</span><button class="linkish" style="margin-left:auto" onclick="resoudre(${a.id})">✓ résolu</button></div><div class="tiny muted" style="margin-top:3px">${a.texte}</div></div>`).join("");
+}
+function renderFilters(){
+  document.getElementById("filters").innerHTML = ["toutes","3","4","5","6","7"].map(g=>
+    `<button class="tab ${filtreCot===g?"on":""}" onclick="filtreCot='${g}';renderFilters();renderVList()">${g==="toutes"?"Toutes":g+"c et +"}</button>`).join("")+
+    (selectedSecteur?`<button class="tab on" onclick="selectedSecteur=null;renderFilters();renderVList();renderSecteurCard();renderAlertes()">${secteurById[selectedSecteur].nom} ✕</button>`:"")+
+    `<span class="tiny muted" style="margin-left:auto;align-self:center" id="vcount"></span>`;
+}
+function renderVList(){
+  let v=VOIES;
+  if(selectedSecteur) v=v.filter(x=>voieSecteur[x.n]===selectedSecteur);
+  if(filtreCot!=="toutes") v=v.filter(x=>x.cot.startsWith(filtreCot));
+  document.getElementById("vcount").textContent=v.length+" voie(s)";
+  document.getElementById("vlist").innerHTML=v.map(x=>{
+    const st=statutPour(x.n);
+    return `<button class="vcard ${selectedVoie&&selectedVoie.n===x.n?"sel":""}" onclick="selectedVoie=voieById[${x.n}];renderVList();renderFiche()">
+      <div class="row"><span class="tag" style="flex:none">${x.n}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px">${x.nom}</span>${BEAUTES.includes(x.n)?"<span title='Une des plus belles voies'>⭐</span>":""}<span class="dot" title="${STATUTS[st].label}" style="background:${STATUTS[st].color}"></span><span class="pill" style="background:${gradeColor(x.cot)};flex:none">${x.cot}</span></div>
+      <div class="tiny muted" style="margin-top:5px">${secteurById[voieSecteur[x.n]].nom} · ${x.h} · ${x.eq}</div></button>`;}).join("");
+}
+function renderFiche(){
+  const f=document.getElementById("fiche");
+  if(!selectedVoie){ f.innerHTML=""; return; }
+  const v=selectedVoie, st=statutPour(v.n), s=secteurById[voieSecteur[v.n]];
+  const ph=(photos[v.n]||[]).map((u,i)=>`<img class="thumb" src="${u}" alt="photo ${i+1}">`).join("");
+  f.innerHTML=`<div class="card">
+    <div class="row"><span class="tag" style="font-size:13px">${v.n}</span><span class="pill" style="background:${gradeColor(v.cot)}">${v.cot}</span>${BEAUTES.includes(v.n)?"<span class='tiny' style='color:var(--acc)'>⭐ incontournable</span>":""}</div>
+    <h2 style="margin-top:8px">${v.nom}</h2>
+    <div class="tiny muted">${s.nom} · ${s.rive==="droite"?"rive droite":"rive gauche"}</div>
+    <div class="row" style="margin-top:10px">
+      <div class="card" style="flex:1;margin:0;padding:10px"><div class="tiny muted">Hauteur</div><b>${v.h}</b></div>
+      <div class="card" style="flex:1;margin:0;padding:10px"><div class="tiny muted">Équipement</div><b class="small">${v.eq}</b></div>
+    </div>
+    <div class="card" style="margin:8px 0;padding:10px">
+      <div class="tiny muted">État de la voie (mis à jour par les signalements)</div>
+      <div class="row" style="margin-top:6px"><span class="pill" style="background:${STATUTS[st].color}">${STATUTS[st].label}</span>
+      <span style="margin-left:auto">${["mauvais","moyen","bon"].map(k=>`<button class="statbtn ${st===k?"on":""}" style="${st===k?`background:${STATUTS[k].color}`:""}" onclick="overrides[${v.n}]='${k}';LS.set('bad_status',overrides);renderFiche();renderVList()">${STATUTS[k].label}</button>`).join(" ")}</span></div>
+    </div>
+    <p class="small" style="line-height:1.5">${v.d}</p>
+    <h3>Photos de la voie / du bloc</h3>
+    <div class="row" style="flex-wrap:wrap">${ph}<label class="plus">+<input type="file" accept="image/*" style="display:none" onchange="addPhoto(${v.n},this)"></label></div>
+    <button class="btn-acc" style="width:100%;margin-top:12px" onclick="openSignal({type:'voie',n:${v.n}})">⚠ Signaler un problème sur cette voie</button>
+    <button class="btn-acc" style="width:100%;margin-top:8px;background:#1B2A21;color:var(--txt);border:1px solid #4AA3E0" onclick="guideToVoie(${v.n})">📍 M'y rendre (guidage GPS)</button>
+  </div>`;
+}
+function addPhoto(n,input){
+  const file=input.files[0]; if(!file) return;
+  const img=new Image();
+  img.onload=()=>{ const cv=document.createElement("canvas"); const sc=Math.min(1,900/Math.max(img.width,img.height)); cv.width=img.width*sc; cv.height=img.height*sc; cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); const url=cv.toDataURL("image/jpeg",.72);
+    photos[n]=photos[n]||[]; photos[n].push(url); LS.set("bad_photos",photos); renderFiche(); toast("Photo ajoutée"); URL.revokeObjectURL(img.src); };
+  img.src=URL.createObjectURL(file);
+}
+function renderBlocs(){
+  document.getElementById("circuits").innerHTML=CIRCUITS.map(c=>{
+    const key="C_"+c.id;
+    const ph=(photos[key]||[]).map(u=>`<img class="thumb" src="${u}" style="width:44px;height:44px">`).join("");
+    return `<div class="card" style="margin:0"><div class="row"><span class="dot" style="background:${c.couleur}"></span><b class="small">${c.nom}</b></div>
+    <div class="tiny muted" style="margin-top:4px">${c.niveau} · ${c.nb} blocs</div>${c.desc?`<div class="tiny muted" style="margin-top:4px">${c.desc}</div>`:""}
+    <div class="row" style="flex-wrap:wrap;margin-top:8px">${ph}<label class="plus" style="width:44px;height:44px">+<input type="file" accept="image/*" style="display:none" onchange="addPhoto('${key}',this)"></label></div>
+    <button class="btn-acc" style="width:100%;margin-top:8px;font-size:12px" onclick="guideBlocs()">📍 M'y rendre (guidage GPS)</button></div>`;}).join("");
+  document.getElementById("bleu").innerHTML=CIRCUIT_BLEU.map(b=>{
+    const key="B_"+b.n;
+    const ph=(photos[key]||[]).map(u=>`<img class="thumb" src="${u}" style="width:38px;height:38px">`).join("");
+    return `<div class="card" style="margin:0;padding:8px"><div class="row"><span style="color:#7FA8E0;font-weight:800;font-size:12px">${b.n}</span><span class="pill" style="background:${gradeColor(String(b.cot))}">${b.cot}</span></div>
+    ${b.note?`<div class="tiny muted" style="margin-top:3px">${b.note}</div>`:""}
+    <div class="row" style="flex-wrap:wrap;margin-top:6px">${ph}<label class="plus" style="width:38px;height:38px;font-size:16px">+<input type="file" accept="image/*" style="display:none" onchange="addPhoto('${key}',this)"></label></div>
+    <button class="btn-acc" style="width:100%;margin-top:6px;font-size:11px;padding:5px" onclick="guideBlocs()">📍 M'y rendre</button></div>`;}).join("");
+  document.getElementById("init-txt").textContent=INITIATION.desc;
+}
+
+// ============ Lexique de la couenne ============
+const LEXIQUE=[
+["Types de pratique",[
+["Couenne","Voie d'une seule longueur, grimpée du bas au sommet puis descente (rappel ou marche). C'est le format de la Brêche au Diable."],
+["Bloc","Escalade sans corde sur des hauteurs limitées, atterrissage au sol (crash-pad conseillé)."],
+["Moulinette","Corde déjà fixée au relais du haut : on grimpe assuré du haut, idéal pour l'initiation et les passages en difficulté (zone d'initiation de l'abri sous-roche)."],
+["En tête","On part du bas avec la corde au sol et on clippe les points en montant. Format habituel des couennes du site."],
+["Second(ade)","Celui ou celle qui monte encordé derrière le leader, assuré du haut."],
+["Traversée","Passage horizontal (ex: voie 14, La traversée)."]]],
+["Types de terrain",[
+["Dalle","Paroi inclinée vers l'intérieur : adhérence et travail des pieds (ex: Sur prises parties)."],
+["Vertical","Mur à 90°."],
+["Dévers","Paroi inclinée vers l'extérieur, physique (ex: Marie's lips)."],
+["Surplomb / toit","Portion plus horizontale que verticale : rétablissements et force (ex: Entrez dans la légende)."],
+["Dièdre","Angle rentrant entre deux faces, se remonte souvent en opposition (ex: La Hanche de Bérénice)."],
+["Fissure / cheminée","Passage où l'on coince mains, pieds ou corps (ex: Le goût brut du grès)."],
+["Arête","Bord saillant de la paroi (ex: la Fièvre, acte II)."]]],
+["Équipement : les spécificités de la Brêche",[
+["Tige","Point d'ancrage historique du site : tige de tendeur de câble scellée à la résine. Fiable mais parfois espacée. Toujours doubler au relais."],
+["Sangle","Bande que l'on passe autour d'un pont de rocher ou d'une pierre coincée pour créer un point. Certaines voies exigent de poser ses propres sangles (ex: Un autre monde)."],
+["Coinceur (friend, cam, stopper)","Protection amovible que le grimpeur place dans les fissures et récupère en descendant. Nécessaire sur les voies non équipées (ex: Un ami qui vous veut du bien) ou pour compléter (ex: Sensaï Sensi)."],
+["Câble","Ancrage en câble métallique, parfois en place au site (ex: Eaux et Gaz, Le Génie du Bocage)."],
+["Broche / spit","Ancrages modernes à expansion ; le rééquipement annoncé du site les généralisera."],
+["Relais","Point d'assurance du haut de la voie : toujours le doubler (deux points reliés ou vache) au site, surtout sur les câbles."],
+["Point d'assurance","Tout ancrage auquel on clippe la corde en montant."]]],
+["Sécurité et actions",[
+["Vacher","S'attacher à un point avec une longe (la vache) pour se sécuriser, ex: vacher la première tige de Chips et cacahuètes."],
+["Shunter","Éviter de clipper un point trop difficile à atteindre, puis le clipper depuis le point suivant."],
+["Tirage","Frottements de la corde qui rendent la progression et l'assurage pénibles (ex: Sur prises parties)."],
+["Engagé","Voie aux points espacés où une chute peut être grave (ex: Le diable en tête, la 3e tige très engagée)."],
+["Expo","Exposé : sensation de vide liée au manque de prises ou de protections."],
+["Chute au sol","Chute avant l'efficacité de la corde ; risque signalé sur certaines sorties en dalle (ex: Shock the Monkey)."],
+["Équipement « pour une sécurité par rapport au sol »","Le topo de 1995 indique que les voies sont équipées pour une chute raisonnable du grimpeur, mais que le sérieux reste de mise."]]],
+["Mouvements et jargon",[
+["Dülfer","Technique d'opposition dans les dièdres et fissures, utilisée dans le grand surplomb de la Fièvre du samedi soir."],
+["Réta (rétablissement)","Se hisser sur un bord avec les bras, typique des sorties de surplomb du circuit bleu."],
+["Crochet de talon","Poser le talon sur une prise pour coller le corps à la paroi (ex: Plus près de toit mon Dieu)."],
+["Grattons","Prises minuscules, adhérence des doigts."],
+["Beta","L'astuce qui permet de réussir un passage."],
+["Cotation","Note de difficulté, de 3 à 7b ici. Certaines voies ont une double cotation (6a/6b) selon la morphologie."],
+["Cotation bloc","Au site : cotation bloc = cotation falaise - 1 = cotation montagne - 2."]]]
+];
+function renderLexique(q){
+  q=(q||"").toLowerCase();
+  let html="";
+  LEXIQUE.forEach(([cat,items])=>{
+    const f=items.filter(([t,d])=>!q||t.toLowerCase().includes(q)||d.toLowerCase().includes(q));
+    if(!f.length) return;
+    html+="<h3>"+cat+"</h3>"+f.map(([t,d])=>"<div style='margin:7px 0'><b class='small' style='color:var(--acc)'>"+t+"</b><span class='small muted'> : "+d+"</span></div>").join("");
+  });
+  document.getElementById("lexique").innerHTML=html||"<div class='small muted'>Aucun terme trouvé.</div>";
+}
+
+function renderAll(){ renderBanner(); renderSecteurCard(); renderAlertes(); renderFilters(); renderVList(); renderFiche(); refreshPins(); }
+
+// GPS zone blocs (cohérent avec la démo)
+const BLOCS_GPS_LAT=48.9704, BLOCS_GPS_LON=-0.2242;
+
+renderAll(); renderBlocs(); renderLexique(); initMap(); loadMeteo();
+</script>
+</body>
+</html>
